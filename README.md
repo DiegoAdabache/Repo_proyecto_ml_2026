@@ -24,10 +24,12 @@ Fuente: https://archive.ics.uci.edu/dataset/296/diabetes-130-us-hospitals-for-ye
 
 ## Estructura del proyecto
 
-- `01_exploracion.ipynb`: comprensión y análisis exploratorio.
-- `02_preparacion_datos.ipynb`: limpieza e ingeniería de variables.
-- `03_regresion_logistica.ipynb`: modelos benchmark, validación cruzada, regularización y calibración.
+- `01_exploracion_preparación_datos.ipynb`: descarga, limpieza, ingeniería de variables y análisis exploratorio.
+- `02_regresion_logistica.ipynb`: partición por paciente, indicadores de diagnóstico, regresión logística (V1 y V2), validación cruzada, regularización y calibración.
+- `03_random_forest.ipynb`: random forest con búsqueda de hiperparámetros, calibración e importancia de variables.
+- `04_gradient_boosting_ensambles_riesgo.ipynb`: gradient boosting, comparación con los modelos anteriores, ensambles, calibración y niveles de riesgo.
 - `resultados/`: tablas y gráficas de evaluación.
+- `modelos/`: modelos entrenados.
 - `requirements.txt`: dependencias del proyecto.
 
 ## Metodología
@@ -41,11 +43,16 @@ Los datos se dividen por paciente en cuatro conjuntos independientes:
 
 Se utiliza validación cruzada estratificada de cinco folds, agrupando las observaciones por paciente.
 
-## Resultados preliminares
+## Resultados preliminares (conjunto de validación)
 
-Las regresiones logísticas alcanzaron un ROC-AUC cercano a 0.68 y un Average Precision de 0.23 en validación.
+| Modelo | ROC-AUC | Average Precision | % de reingresos detectados con 20 % de capacidad |
+|---|---|---|---|
+| Regla simple: hospitalizaciones previas | 0.62 | 0.21 | 36 % |
+| Regresión logística V2 | 0.68 | 0.23 | 40 % |
+| Random forest V2 | 0.68 | 0.23 | 39 % |
+| Gradient boosting V3 | 0.69 | 0.25 | 41 % |
 
-Priorizando el 20 % de las hospitalizaciones con mayor riesgo estimado, el modelo identifica aproximadamente el 40 % de los reingresos tempranos observados.
+El gradient boosting supera a la logística en los cinco folds de validación cruzada y en validación. Los ensambles adicionales (promedios y stacking) no lo mejoran. El conjunto de test aún no se usa.
 
 ## Reproducibilidad
 
@@ -53,8 +60,10 @@ Se recomienda utilizar Python 3.12.
 
 Instalar las dependencias con `pip install -r requirements.txt`.
 
-Ejecutar los notebooks en orden numérico. La base de datos se descarga mediante KaggleHub.
+Ejecutar los notebooks en orden numérico (01 → 04) con *Restart & Run All*. La base de datos se descarga mediante KaggleHub. El notebook 02 agrega los indicadores de diagnóstico a `data/processed/diabetes_preparada.csv`, y el 03 depende de ellos.
+
+El notebook 04 trae fijos los hiperparámetros del gradient boosting. Para repetir la búsqueda, instalar `optuna` y poner `BUSCAR_HIPERPARAMETROS = True`.
 
 ## Estado del proyecto
 
-En desarrollo. Pendiente la construcción de modelos alternativos, interpretación de resultados y evaluación final sobre el conjunto de test.
+En desarrollo. Pendiente: elegir el modelo final y la regla de decisión, y hacer la evaluación final sobre el conjunto de test una sola vez.
