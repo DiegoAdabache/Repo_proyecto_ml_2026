@@ -29,7 +29,8 @@ Fuente: https://archive.ics.uci.edu/dataset/296/diabetes-130-us-hospitals-for-ye
 - `03_random_forest.ipynb`: random forest con búsqueda de hiperparámetros, calibración e importancia de variables.
 - `04_gradient_boosting_ensambles_riesgo.ipynb`: gradient boosting, comparación con los modelos anteriores, ensambles, calibración y niveles de riesgo. Introduce las variables V3 (historial del paciente dentro de la base), que se usan solo como comparación.
 - `05_explainable_boosting_optimizado.ipynb`: Explainable Boosting Machine (EBM) con búsqueda de hiperparámetros, calibración e interpretación de los efectos de cada variable.
-- `06_mejoras_variables.ipynb`: variables V4 (códigos ICD-9 a 3 dígitos con *target encoding* e historial extendido), revisión de fuga de información por el orden de `encounter_id`, niveles de riesgo con cortes fijos, desempeño según el momento de la predicción y población elegible.
+- `comun.py`: definiciones compartidas por los notebooks: las listas de variables (V2 final y V2 completo) y el gradient boosting con *early stopping* agrupado por paciente.
+- `06_mejoras_variables.ipynb`: variables V4 (códigos ICD-9 a 3 dígitos con *target encoding* e historial extendido), revisión de fuga de información por el orden de `encounter_id`, niveles de riesgo con cortes fijos, desempeño según el momento de la predicción, diagnósticos de trabajo, población elegible y variables redundantes.
 - `particion/particion.csv`: partición oficial del equipo. Para cada `encounter_id` indica su conjunto (train, cal, val o test) y, en train, su fold de validación cruzada (`fold_cv`).
 - `resultados/`: tablas y gráficas de evaluación.
 - `modelos/`: modelos entrenados.
@@ -43,18 +44,19 @@ Fuente: https://archive.ics.uci.edu/dataset/296/diabetes-130-us-hospitals-for-ye
 
 Al alta ya se conocen los datos de la estancia (días, laboratorios, procedimientos, medicamentos, cambios de dosis, HbA1c) y el destino al alta. Los diagnósticos son los de trabajo, porque la codificación ICD-9 final se hace días después.
 
-Comparación con otros momentos (gradient boosting V2, conjunto de validación; notebook 06, sección 9):
+Comparación con otros momentos (gradient boosting con V2 completo, conjunto de validación; notebook 06, sección 9):
 
 | Momento | Variables | ROC-AUC | Average Precision | % de reingresos detectados con 20 % de capacidad |
 |---|---|---|---|---|
 | Regla simple: hospitalizaciones previas | 1 | 0.608 | 0.197 | 35.0 % |
-| Al ingreso, sin diagnósticos | 12 | 0.635 | 0.205 | 35.0 % |
-| Al ingreso, con diagnóstico principal | 13 | 0.645 | 0.207 | 35.8 % |
-| Al alta, sin diagnósticos secundarios | 48 | 0.686 | 0.237 | 40.9 % |
-| **Al alta, con todo (V2)** | 58 | 0.686 | 0.237 | 40.2 % |
+| Al ingreso, sin diagnósticos | 12 | 0.631 | 0.200 | 34.7 % |
+| Al ingreso, con diagnóstico principal | 13 | 0.641 | 0.203 | 35.4 % |
+| Al alta, sin diagnósticos secundarios | 48 | 0.683 | 0.234 | 40.6 % |
+| Al alta, con todo (V2 completo) | 58 | 0.686 | 0.235 | 40.2 % |
+| **Al alta, V2 final** | 29 | 0.683 | 0.234 | 40.7 % |
 
 - Al ingreso, el modelo casi no supera a la regla simple: la señal útil está en la estancia y en el destino al alta.
-- Al alta, los diagnósticos secundarios no aportan (mismo AUC con y sin ellos), así que depender de diagnósticos de trabajo cuesta poco.
+- Al alta, los diagnósticos secundarios aportan poco (−0.003 de AUC en validación y −0.0005 en validación cruzada), así que depender de diagnósticos de trabajo cuesta poco.
 
 Supuestos:
 
@@ -62,18 +64,18 @@ Supuestos:
 - El diagnóstico principal de trabajo se conoce al momento del alta.
 - Para usar el modelo, el hospital tiene que entregar estos datos en el momento del alta.
 
-**Diagnósticos.** En la base vienen de la codificación ICD-9 final, que se hace días después del alta; al alta solo existen los diagnósticos de trabajo. Por eso **el modelo principal usará solo el diagnóstico principal** (notebook 06, sección 9b):
+**Diagnósticos.** En la base vienen de la codificación ICD-9 final, que se hace días después del alta; al alta solo existen los diagnósticos de trabajo. Por eso **el modelo principal usa solo el diagnóstico principal** (notebook 06, sección 9b):
 
-| Gradient boosting V2, validación | ROC-AUC | % de reingresos detectados con 20 % de capacidad |
+| Gradient boosting con V2 completo, validación | ROC-AUC | % de reingresos detectados con 20 % de capacidad |
 |---|---|---|
 | Con todos los diagnósticos | 0.686 | 40.2 % |
-| Solo diagnóstico principal | 0.686 | 40.9 % |
-| Solo diagnóstico principal, con 20 % de diagnósticos equivocados (simulado) | 0.686 | 40.3 % |
-| Sin diagnósticos | 0.682 | 39.6 % |
+| Solo diagnóstico principal | 0.683 | 40.6 % |
+| Solo diagnóstico principal, con 20 % de diagnósticos equivocados (simulado) | 0.682 | 40.1 % |
+| Sin diagnósticos | 0.679 | 39.5 % |
 
-- Los diagnósticos secundarios, los indicadores de grupo y `number_diagnoses` no aportan, y dependen de la codificación final.
+- Los diagnósticos secundarios, los indicadores de grupo y `number_diagnoses` aportan poco (en validación cruzada, −0.0005 de AUC) y dependen de la codificación final. El diagnóstico principal sí aporta: sin ningún diagnóstico el AUC baja 0.007.
 - El modelo resiste errores en el diagnóstico principal, así que usar el diagnóstico de trabajo en lugar del codificado casi no debería importar.
-- El cambio de variables se aplicará a todos los notebooks junto con la limpieza de variables redundantes; las cifras de este README todavía usan V2 completo.
+- El cambio ya está aplicado en todos los notebooks (V2 final).
 
 ### Población elegible y objetivo
 
@@ -87,12 +89,12 @@ Decisiones del equipo sobre el destino al alta (`discharge_disposition_id`); evi
 | Gradient boosting V2, validación (población elegible) | ROC-AUC | Average Precision | % de reingresos detectados con 20 % de capacidad |
 |---|---|---|---|
 | Regla simple: hospitalizaciones previas | 0.608 | 0.197 | 35.0 % |
-| **Gradient boosting V2** | 0.686 | 0.237 | 40.2 % |
-| Sensibilidad: sin contar reingresos potencialmente planeados (mismo modelo) | 0.677 | 0.217 | 38.9 % |
-| Sensibilidad: reentrenado sin reingresos potencialmente planeados | 0.679 | 0.218 | 40.0 % |
-| Solo destinos desconocidos (501 altas, 58 reingresos) | 0.691 (IC 95 % 0.597–0.763) | 0.267 | — |
+| **Gradient boosting V2** | 0.683 | 0.234 | 40.7 % |
+| Sensibilidad: sin contar reingresos potencialmente planeados (mismo modelo) | 0.674 | 0.214 | 39.5 % |
+| Sensibilidad: reentrenado sin reingresos potencialmente planeados | 0.677 | 0.214 | 40.3 % |
+| Solo destinos desconocidos (501 altas, 58 reingresos) | 0.675 (IC 95 % 0.573–0.749) | 0.264 | — |
 
-- **Valor contra la regla simple:** con 20 % de capacidad, el modelo detecta 5.2 puntos porcentuales más reingresos (IC 95 % 2.4 a 7.8). El lift contra el azar es 2.01 y contra la regla, 1.15.
+- **Valor contra la regla simple:** con 20 % de capacidad, el modelo detecta 5.7 puntos porcentuales más reingresos (IC 95 % 2.9 a 8.2). El lift contra el azar es 2.03 y contra la regla, 1.16.
 - **Reingresos potencialmente planeados:** el 4.4 % de los reingresos elegibles tiene como siguiente hospitalización una estancia de rehabilitación u otro cuidado posterior (ICD-9 V57/V58), sobre todo después de altas a rehabilitación (código 22). CMS no cuenta los reingresos planeados, pero sin fechas no se puede confirmar cuáles lo son, así que se mantienen en el objetivo y su exclusión se reporta solo como sensibilidad.
 - **Identificar no es prevenir:** el % detectado mide a quién se le da seguimiento, no cuántos reingresos se evitan. El análisis financiero debe usar la efectividad de la intervención.
 
@@ -112,33 +114,33 @@ La partición y los folds están guardados en `particion/particion.csv` y todos 
 Conjuntos de variables:
 
 - **V1:** variables originales de la base.
-- **V2:** V1 + variables derivadas (visitas previas, tasas por día, conteo de medicamentos, indicadores de diagnóstico).
+- **V2 (final, 29 variables):** la versión que usan todos los modelos, definida en `comun.py`. Una variable por concepto y solo información disponible al alta: datos de la admisión, estancia, laboratorios, medicamentos (los 8 con uso de al menos 1 %), destino al alta, diagnóstico principal y visitas del año previo. Se llegó a ella desde el V2 completo de 58 variables, quitando los diagnósticos secundarios (que no existen al alta), las copias exactas de otras variables, los medicamentos casi sin uso y dos variables casi idénticas a otras (notebook 06, secciones 9b y 11). Para el gradient boosting no cuesta desempeño; para el EBM cuesta 0.0015 de AUC, a cambio de una interpretación sin variables repetidas.
 - **V3:** V2 + historial del paciente dentro de la base (hospitalizaciones anteriores y si la anterior terminó en reingreso temprano).
 - **V4:** V3 + códigos ICD-9 a 3 dígitos e historial extendido.
 
 V3 y V4 suponen que `encounter_id` va en orden cronológico, lo cual no está documentado. Alrededor del 3 % de las hospitalizaciones tienen un orden sospechoso, y en esos casos las variables de historial pueden usar información del futuro (ver notebook 06, sección 5). Por eso, la tabla reporta también el AUC sin esos casos.
 
-**El modelo principal usa V2, sin historial.** Con todas las altas, V3 le gana a V2 (+0.006 de AUC en validación); sin las altas de orden sospechoso, la diferencia desaparece (+0.002, con un intervalo que incluye 0, y 0.000 en promedio en validación cruzada). Además, el historial dentro de la base no es el que tendría el hospital en producción.
+**El modelo principal usa V2, sin historial.** Con todas las altas, V3 le gana a V2 (+0.005 de AUC en validación); sin las altas de orden sospechoso, la diferencia desaparece (+0.002, con un intervalo que incluye 0, y −0.0002 en promedio en validación cruzada). Además, el historial dentro de la base no es el que tendría el hospital en producción.
 
 ## Resultados preliminares (conjunto de validación)
 
 | Modelo | Variables | ROC-AUC | AUC sin casos de orden sospechoso | Average Precision | % de reingresos detectados con 20 % de capacidad |
 |---|---|---|---|---|---|
 | Regla simple: hospitalizaciones previas | — | 0.608 | — | 0.197 | 35.0 % |
-| Regresión logística | V2 | 0.675 | — | 0.217 | 39.6 % |
-| Random forest | V2 | 0.675 | — | 0.220 | 38.8 % |
-| EBM optimizado con interacciones | V2 | 0.678 | — | 0.224 | 40.2 % |
-| **Gradient boosting (modelo principal)** | V2 | 0.686 | 0.685 | 0.237 | 40.2 % |
-| Gradient boosting (candidato) | V2 + ICD-9 | 0.689 | — | 0.241 | 41.3 % |
-| Gradient boosting (solo comparación: usa historial) | V3 | 0.692 | 0.687 | 0.245 | 41.3 % |
-| Gradient boosting (solo comparación: usa historial) | V4 | 0.692 | 0.686 | 0.243 | 41.6 % |
+| Regresión logística | V2 | 0.671 | — | 0.217 | 39.6 % |
+| Random forest | V2 | 0.674 | — | 0.222 | 38.5 % |
+| EBM optimizado | V2 | 0.678 | — | 0.226 | 40.3 % |
+| **Gradient boosting (modelo principal)** | V2 | 0.683 | 0.680 | 0.234 | 40.7 % |
+| Gradient boosting (candidato) | V2 + código ICD-9 principal | 0.686 | — | 0.234 | 40.3 % |
+| Gradient boosting (solo comparación: usa historial) | V3 | 0.688 | 0.683 | 0.242 | 40.9 % |
+| Gradient boosting (solo comparación: usa historial) | V4 | 0.692 | 0.686 | 0.238 | 42.5 % |
 
-"—" en la columna "sin casos de orden sospechoso" significa que no se calculó. Para los modelos sin historial esa columna solo sirve de referencia: V3 y V4 deben compararse contra el V2 en las mismas altas (0.685).
+"—" en la columna "sin casos de orden sospechoso" significa que no se calculó. Para los modelos sin historial esa columna solo sirve de referencia: V3 y V4 deben compararse contra el V2 en las mismas altas (0.680).
 
 - El gradient boosting supera a la logística en los cinco folds de validación cruzada y en validación (V2 y V3, con intervalos bootstrap que no incluyen 0).
 - Los ensambles adicionales (promedios y stacking) no lo mejoran.
-- V2 + ICD-9 le gana a V2 en los cinco folds de validación cruzada (AUC 0.676 contra 0.672), pero en validación su intervalo bootstrap incluye el 0. Por ahora el modelo principal es V2; la decisión final se tomará con validación cruzada fuera de fold.
-- El EBM es el modelo interpretable con mejor desempeño. Con las mismas variables (V2), detecta el mismo % de reingresos que el gradient boosting con 20 % de capacidad, aunque con menor AUC y AP.
+- V2 + código ICD-9 principal le gana a V2 en los cinco folds de validación cruzada (AUC 0.675 contra 0.673), pero en validación su intervalo bootstrap incluye el 0 y detecta 0.4 puntos menos. Por ahora el modelo principal es V2; la decisión final se tomará con validación cruzada fuera de fold.
+- El EBM es el modelo interpretable con mejor desempeño. Con las mismas variables (V2 final), detecta 0.4 puntos porcentuales menos reingresos que el gradient boosting con 20 % de capacidad (40.3 % contra 40.7 %), con AUC de 0.678 contra 0.683. La elección entre los dos se hará con validación cruzada fuera de fold (notebook 07).
 - El conjunto de validación ya se consultó en varios notebooks, así que estas cifras son optimistas.
 - El conjunto de test aún no se usa.
 
