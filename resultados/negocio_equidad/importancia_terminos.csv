@@ -1,0 +1,35 @@
+,importancia
+Hospitalizaciones en el año previo,0.2510790555591322
+Destino al alta,0.1678424498017001
+Especialidad del médico,0.08466248807826839
+Diagnóstico principal (grupo),0.07032195444333805
+Edad,0.05599363424660115
+Hospitalizaciones en el año previo × Destino al alta,0.05401153505426413
+Origen de la admisión,0.05041670926894799
+Insulina,0.0361974985500209
+Número de medicamentos,0.03307067738355077
+Hospitalizaciones en el año previo × Medicamentos para diabetes,0.03304556709731892
+Visitas a urgencias en el año previo,0.030147275000912646
+Metformina,0.030017762901440082
+Medicamentos para diabetes,0.028080297762527094
+Cambio de medicación,0.027060079375583464
+Hospitalizaciones en el año previo × Edad,0.025867442416903332
+Días de estancia,0.02407325780536905
+Resultado de HbA1c,0.022723583437441207
+Número de medicamentos × Visitas a urgencias en el año previo,0.022705432887906583
+Cambios de dosis,0.02069265792956037
+Laboratorios por día,0.02049540740088401
+Medicamentos por día,0.018920208402582406
+Pruebas de laboratorio,0.018269042288064686
+Días de estancia × Hospitalizaciones en el año previo,0.0174257250524801
+Tipo de admisión,0.01447312585194597
+Glimepirida,0.010822522178500257
+Consultas ambulatorias en el año previo,0.008196575934926627
+Glucosa sérica,0.007210072044342037
+Procedimientos,0.00696184695280017
+Gliburida,0.005166466896313435
+Glipizida,0.00323946221122836
+Pioglitazona,0.0027842054460486703
+Rosiglitazona,0.002335400995676047
+Sexo,0.0015633688096418463
+Repaglinida,0.0006599881016908152

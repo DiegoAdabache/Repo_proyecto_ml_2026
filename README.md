@@ -29,9 +29,10 @@ Fuente: https://archive.ics.uci.edu/dataset/296/diabetes-130-us-hospitals-for-ye
 - `03_random_forest.ipynb`: random forest con búsqueda de hiperparámetros, calibración e importancia de variables.
 - `04_gradient_boosting_ensambles_riesgo.ipynb`: gradient boosting, comparación con los modelos anteriores, ensambles, calibración y niveles de riesgo. Introduce las variables V3 (historial del paciente dentro de la base), que se usan solo como comparación.
 - `05_explainable_boosting_optimizado.ipynb`: Explainable Boosting Machine (EBM) con búsqueda de hiperparámetros, calibración e interpretación de los efectos de cada variable.
-- `comun.py`: definiciones compartidas por los notebooks: las listas de variables (V2 final y V2 completo) y el gradient boosting con *early stopping* agrupado por paciente.
+- `comun.py`: definiciones compartidas por los notebooks: las listas de variables (V2 final y V2 completo), el gradient boosting con *early stopping* agrupado por paciente y la clase `EBM` del modelo final.
 - `06_mejoras_variables.ipynb`: variables V4 (códigos ICD-9 a 3 dígitos con *target encoding* e historial extendido), revisión de fuga de información por el orden de `encounter_id`, niveles de riesgo con cortes fijos, desempeño según el momento de la predicción, diagnósticos de trabajo, población elegible y variables redundantes.
 - `07_seleccion_modelo.ipynb`: selección del modelo final con validación cruzada fuera de fold: nueva búsqueda de hiperparámetros, línea base LACE, reglas de decisión acordadas, confirmación en validación y modelo final guardado.
+- `08_negocio_equidad_interpretacion.ipynb`: costo-beneficio para un hospital en EE. UU. con contratos de riesgo, auditoría de equidad (sexo, edad y raza) e interpretación del modelo final.
 - `particion/particion.csv`: partición oficial del equipo. Para cada `encounter_id` indica su conjunto (train, cal, val o test) y, en train, su fold de validación cruzada (`fold_cv`).
 - `resultados/`: tablas y gráficas de evaluación.
 - `modelos/`: modelos entrenados. Solo `modelo_final.joblib` (el del notebook 07) está en git; los demás se regeneran al correr los notebooks.
@@ -166,20 +167,47 @@ V3 y V4 suponen que `encounter_id` va en orden cronológico, lo cual no está do
 - **Semáforo con cortes fijos de calibración:** el nivel "Muy alto" (10 % de los pacientes) tiene 26 % de reingreso y concentra el 24 % de los reingresos.
 - **LACE se aproxima con la base** (comorbilidades solo con el diagnóstico principal y visitas a urgencias del año previo); su mal desempeño se debe en parte a esas aproximaciones.
 
+## Negocio, equidad e interpretación (notebook 08)
+
+Cifras en validación con el modelo final; se confirmarán una sola vez en test.
+
+**Costo-beneficio** para un hospital en EE. UU. con contratos de riesgo, que absorbe el costo de cada reingreso. Supuestos con fuente:
+- costo del reingreso: $15,200 (HCUP/AHRQ, 2018);
+- efectividad de la intervención: 18 % menos reingresos (Leppin et al., 2014; sensibilidad de 9 % a 30 %);
+- costo de la intervención: $61 por alta (WSIPP; sensibilidad hasta $600).
+
+| Por cada 10,000 altas elegibles, interviniendo al 20 % de mayor riesgo | Modelo final | Regla simple | Al azar |
+|---|---|---|---|
+| Reingresos detectados | 442 | 388 | 218 |
+| Reingresos evitados (18 %) | 80 | 70 | 39 |
+| Beneficio neto (caso base) | ~$1.09 M | ~$0.94 M | ~$0.47 M |
+
+- **El programa es rentable si la intervención cuesta menos de ~$600 por alta.** El valor del modelo sobre la regla simple es de ~$147,000 por 10,000 altas (IC 95 % $71,000–221,000).
+- **La capacidad óptima depende del costo de la intervención:** con $61 conviene intervenir a casi todos; con $200, al 70 %; con $400, al 28 %; con $600, al 9 %. El modelo vale más cuanto más cara o escasa es la intervención.
+- **Con pago por servicio no conviene:** evitar reingresos reduce ingresos y la diabetes no es una condición del programa HRRP. El cliente natural son hospitales con contratos de riesgo.
+
+**Equidad.** No hay diferencias importantes por sexo ni entre pacientes afroamericanos y caucásicos, y la calibración es buena en todos los grupos. En los mayores de 80 años el modelo distingue peor (AUC 0.61, 34 % detectado contra 38 % en total), así que conviene monitorearlos. Asiáticos e hispanos tienen intervalos demasiado amplios para concluir.
+
+**Interpretación.**
+- El factor principal son las **hospitalizaciones en el año previo**: el riesgo sube de forma casi continua con cada una, y es el motivo principal en el 67 % de los pacientes de riesgo "Muy alto".
+- El segundo es el **destino al alta**, con más riesgo en las altas a rehabilitación y a otras instituciones. Parte del riesgo de rehabilitación son reingresos potencialmente planeados.
+- Son asociaciones, no causas.
+
 ## Reproducibilidad
 
 Se recomienda utilizar Python 3.12. Los resultados del repositorio se generaron con Python 3.12.4 y las versiones exactas de `requirements.txt` (scikit-learn 1.9.1, interpret 0.7.8, optuna 5.1.0). Con otra versión de scikit-learn, algunos resultados cambian un poco.
 
 Instalar las dependencias con `pip install -r requirements.txt`, también en un entorno que ya exista: los notebooks 05 y 07 necesitan `interpret`.
 
-Ejecutar los notebooks en orden numérico (01 → 07) con *Restart & Run All*. Dependencias entre notebooks:
+Ejecutar los notebooks en orden numérico (01 → 08) con *Restart & Run All*. Dependencias entre notebooks:
 
 - **01:** descarga la base mediante KaggleHub y genera `data/raw/diabetic_data.csv` y `data/processed/diabetes_preparada.csv`. Todos los demás dependen de él.
 - **02:** agrega los indicadores de diagnóstico a `data/processed/diabetes_preparada.csv` y genera `data/splits/*.csv`. El 03 y el 05 leen esos archivos.
 - **04 y 06:** solo necesitan el 01.
 - **07:** necesita el 01 y el 02. Guarda el modelo final en `modelos/modelo_final.joblib` y sus cortes en `resultados/seleccion_modelo/`.
+- **08:** necesita el 01, el 02 y el 07 (carga `modelos/modelo_final.joblib`). Tarda unos 5 minutos.
 
-`comun.py` define las variables y el *early stopping* agrupado que usan todos los notebooks.
+`comun.py` define las variables, el *early stopping* agrupado y la clase `EBM` que usan los notebooks.
 
 **Evaluación en test:** se carga `modelos/modelo_final.joblib` tal cual, sin volver a entrenar ni ajustar nada, para que test se evalúe exactamente con el modelo y los cortes elegidos.
 

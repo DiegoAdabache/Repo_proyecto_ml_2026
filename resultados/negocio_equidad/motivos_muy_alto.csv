@@ -1,0 +1,23 @@
+,% en que es el motivo principal,% en que está entre los 3 primeros
+Hospitalizaciones en el año previo,0.6724489795918367,0.8244897959183674
+Destino al alta,0.29591836734693877,0.5571428571428572
+Hospitalizaciones en el año previo × Destino al alta,0.0,0.27040816326530615
+Diagnóstico principal (grupo),0.0,0.2683673469387755
+Visitas a urgencias en el año previo,0.01020408163265306,0.24693877551020407
+Días de estancia × Hospitalizaciones en el año previo,0.0,0.14489795918367346
+Hospitalizaciones en el año previo × Edad,0.0,0.12346938775510204
+Hospitalizaciones en el año previo × Medicamentos para diabetes,0.0,0.12244897959183673
+Edad,0.0,0.10204081632653061
+Especialidad del médico,0.02142857142857143,0.09795918367346938
+Insulina,0.0,0.05714285714285714
+Tipo de admisión,0.0,0.04183673469387755
+Número de medicamentos,0.0,0.04081632653061224
+Número de medicamentos × Visitas a urgencias en el año previo,0.0,0.036734693877551024
+Días de estancia,0.0,0.02346938775510204
+Glucosa sérica,0.0,0.02346938775510204
+Glipizida,0.0,0.007142857142857143
+Origen de la admisión,0.0,0.004081632653061225
+Consultas ambulatorias en el año previo,0.0,0.0020408163265306124
+Medicamentos para diabetes,0.0,0.0020408163265306124
+Cambios de dosis,0.0,0.0020408163265306124
+Cambio de medicación,0.0,0.0010204081632653062

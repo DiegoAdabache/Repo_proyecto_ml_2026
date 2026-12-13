@@ -89,3 +89,33 @@ class EarlyStoppingPorPaciente(ClassifierMixin, BaseEstimator):
 
     def predict(self, X):
         return self.pipeline_.predict(X)
+
+
+# ---------------------------------------------------------------------------
+# EBM con las categorías como texto (notebooks 07 y 08)
+# ---------------------------------------------------------------------------
+class EBM:
+    """Explainable Boosting Machine con las mismas variables que el gradient boosting.
+
+    Convierte las variables categóricas a texto (los faltantes como "Sin registro") antes de ajustar y predecir.
+    `n_jobs` se pasa al EBM de `interpret`.
+    """
+
+    def __init__(self, num, cat, n_jobs=4, **params):
+        self.num, self.cat, self.n_jobs, self.params = list(num), list(cat), n_jobs, params
+
+    def _x(self, d):
+        return d[self.num + self.cat].assign(**{c: d[c].fillna("Sin registro").astype(str) for c in self.cat})
+
+    def fit(self, X, y):
+        from interpret.glassbox import ExplainableBoostingClassifier
+        p = dict(self.params)
+        bolsas = p.pop("outer_bags", 1)
+        self.m = ExplainableBoostingClassifier(
+            feature_types=["continuous"] * len(self.num) + ["nominal"] * len(self.cat),
+            outer_bags=bolsas, validation_size=0.15 if bolsas > 1 else 0, early_stopping_rounds=0,
+            n_jobs=self.n_jobs, **p).fit(self._x(X), y)
+        return self
+
+    def predict_proba(self, X):
+        return self.m.predict_proba(self._x(X))
