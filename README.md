@@ -34,6 +34,8 @@ Fuente: https://archive.ics.uci.edu/dataset/296/diabetes-130-us-hospitals-for-ye
 - `07_seleccion_modelo.ipynb`: selección del modelo final con validación cruzada fuera de fold: nueva búsqueda de hiperparámetros, línea base LACE, reglas de decisión acordadas, confirmación en validación y modelo final guardado.
 - `08_negocio_equidad_interpretacion.ipynb`: costo-beneficio para un hospital en EE. UU. con contratos de riesgo, auditoría de equidad (sexo, edad y raza) e interpretación del modelo final.
 - `09_evaluacion_test.ipynb`: evaluación final del modelo en el conjunto de test, una sola vez, contra la regla simple y LACE.
+- `10_anexo_modelos_alternativos.ipynb`: anexo posterior a la evaluación en test (no usa el test). Compara el modelo final contra CatBoost, una red neuronal con *embeddings* y promedios de modelos, y corre controles automáticos contra fugas.
+- `controles.py`: revisiones automáticas contra fugas de información (partición, momento de cada variable, AUC por variable, etiquetas permutadas, validación adversaria y prueba temporal).
 - `particion/particion.csv`: partición oficial del equipo. Para cada `encounter_id` indica su conjunto (train, cal, val o test) y, en train, su fold de validación cruzada (`fold_cv`).
 - `resultados/`: tablas y gráficas de evaluación.
 - `modelos/`: modelos entrenados. Solo `modelo_final.joblib` (el del notebook 07) está en git; los demás se regeneran al correr los notebooks.
@@ -217,13 +219,22 @@ El conjunto de test (20 % de los pacientes) no se usó para ninguna decisión. S
 - La efectividad y los costos vienen de la literatura.
 - Los datos son de 1999–2008: un hospital cliente tendría que validar el modelo con sus propios datos antes de usarlo.
 
+## Anexo: otras familias de modelos (notebook 10)
+
+Revisión de robustez hecha después de la evaluación en test; no usa el test ni cambia la decisión. Compara el EBM final contra otras familias de modelos con el criterio del 07 (% detectado fuera de fold):
+- **CatBoost y una red neuronal con *embeddings*** quedan en el mismo nivel que el gradient boosting: ~1 punto de % detectado arriba del EBM.
+- **Promediar gradient boosting, CatBoost y la red** es lo único que se separa un poco más: +1.8 puntos fuera de fold. En validación la diferencia no es significativa y se pierde la interpretabilidad, así que el EBM se mantiene.
+- **Cinco familias de modelos quedan dentro de ~1 punto de AUC entre sí.** Todo indica que llegamos al límite de lo que permite la información de la base.
+- **Los controles contra fugas de `controles.py` pasan todos.** Se pueden correr en cualquier notebook.
+- **Prueba temporal aproximada:** entrenar con las altas más antiguas (según `encounter_id`) y predecir las más nuevas baja el AUC unas 0.013. Es una primera medida de la degradación con el tiempo.
+
 ## Reproducibilidad
 
 Se recomienda utilizar Python 3.12. Los resultados del repositorio se generaron con Python 3.12.4 y las versiones exactas de `requirements.txt` (scikit-learn 1.9.1, interpret 0.7.8, optuna 5.1.0). Con otra versión de scikit-learn, algunos resultados cambian un poco.
 
 Instalar las dependencias con `pip install -r requirements.txt`, también en un entorno que ya exista: los notebooks 05 y 07 necesitan `interpret`.
 
-Ejecutar los notebooks en orden numérico (01 → 09) con *Restart & Run All*. Dependencias entre notebooks:
+Ejecutar los notebooks en orden numérico (01 → 10) con *Restart & Run All*. Dependencias entre notebooks:
 
 - **01:** descarga la base mediante KaggleHub y genera `data/raw/diabetic_data.csv` y `data/processed/diabetes_preparada.csv`. Todos los demás dependen de él.
 - **02:** agrega los indicadores de diagnóstico a `data/processed/diabetes_preparada.csv` y genera `data/splits/*.csv`. El 03 y el 05 leen esos archivos.
@@ -231,6 +242,7 @@ Ejecutar los notebooks en orden numérico (01 → 09) con *Restart & Run All*. D
 - **07:** necesita el 01 y el 02. Guarda el modelo final en `modelos/modelo_final.joblib` y sus cortes en `resultados/seleccion_modelo/`.
 - **08:** necesita el 01, el 02 y el 07 (carga `modelos/modelo_final.joblib`). Tarda unos 5 minutos.
 - **09:** necesita el 01, el 02 y el 07. Evalúa test; no debe usarse para tomar decisiones sobre el modelo.
+- **10:** necesita el 01 y lee los hiperparámetros del 07 (`resultados/seleccion_modelo/mejores_parametros.json`). Necesita además `catboost` y `torch`, y tarda unos 15 minutos. No usa el test.
 
 `comun.py` define las variables, el *early stopping* agrupado y la clase `EBM` que usan los notebooks.
 
