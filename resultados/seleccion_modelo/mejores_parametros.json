@@ -1,0 +1,25 @@
+{
+ "HGB V2": {
+  "learning_rate": 0.0113,
+  "max_leaf_nodes": 29,
+  "min_samples_leaf": 43,
+  "l2_regularization": 5.90884,
+  "max_features": 0.34132
+ },
+ "HGB V2 + ICD-9 principal": {
+  "learning_rate": 0.0171696823185592,
+  "max_leaf_nodes": 40,
+  "min_samples_leaf": 125,
+  "l2_regularization": 4.835002507514441,
+  "max_features": 0.5244271233910544
+ },
+ "EBM V2": {
+  "interactions": 5,
+  "max_rounds": 200,
+  "learning_rate": 0.01,
+  "min_samples_leaf": 400,
+  "max_bins": 64,
+  "max_interaction_bins": 8,
+  "outer_bags": 1
+ }
+}

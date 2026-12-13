@@ -31,9 +31,10 @@ Fuente: https://archive.ics.uci.edu/dataset/296/diabetes-130-us-hospitals-for-ye
 - `05_explainable_boosting_optimizado.ipynb`: Explainable Boosting Machine (EBM) con búsqueda de hiperparámetros, calibración e interpretación de los efectos de cada variable.
 - `comun.py`: definiciones compartidas por los notebooks: las listas de variables (V2 final y V2 completo) y el gradient boosting con *early stopping* agrupado por paciente.
 - `06_mejoras_variables.ipynb`: variables V4 (códigos ICD-9 a 3 dígitos con *target encoding* e historial extendido), revisión de fuga de información por el orden de `encounter_id`, niveles de riesgo con cortes fijos, desempeño según el momento de la predicción, diagnósticos de trabajo, población elegible y variables redundantes.
+- `07_seleccion_modelo.ipynb`: selección del modelo final con validación cruzada fuera de fold: nueva búsqueda de hiperparámetros, línea base LACE, reglas de decisión acordadas, confirmación en validación y modelo final guardado.
 - `particion/particion.csv`: partición oficial del equipo. Para cada `encounter_id` indica su conjunto (train, cal, val o test) y, en train, su fold de validación cruzada (`fold_cv`).
 - `resultados/`: tablas y gráficas de evaluación.
-- `modelos/`: modelos entrenados.
+- `modelos/`: modelos entrenados. Solo `modelo_final.joblib` (el del notebook 07) está en git; los demás se regeneran al correr los notebooks.
 - `requirements.txt`: dependencias del proyecto.
 
 ## Metodología
@@ -144,17 +145,43 @@ V3 y V4 suponen que `encounter_id` va en orden cronológico, lo cual no está do
 - El conjunto de validación ya se consultó en varios notebooks, así que estas cifras son optimistas.
 - El conjunto de test aún no se usa.
 
+## Modelo final (notebook 07)
+
+**Explainable Boosting Machine (EBM) con el V2 final de 29 variables.** Se eligió con validación cruzada fuera de fold (5 folds por paciente y 3 semillas) y reglas fijadas antes de ver los resultados:
+- el código ICD-9 principal se acepta solo si gana en al menos 4 de 5 folds y agrega al menos 0.5 puntos de % detectado;
+- se elige el EBM si queda a menos de 1 punto de % detectado del mejor gradient boosting.
+
+| Fuera de fold (entrenamiento) | ROC-AUC | Average Precision | % de reingresos detectados con 20 % de capacidad |
+|---|---|---|---|
+| Gradient boosting V2 + código ICD-9 principal | 0.676 | 0.231 | 39.0 % |
+| Gradient boosting V2 | 0.673 | 0.228 | 38.5 % |
+| **EBM V2 (modelo final)** | 0.667 | 0.218 | 37.9 % |
+| Regresión logística V2 | 0.661 | 0.216 | 37.5 % |
+| Regla simple: hospitalizaciones previas | 0.609 | 0.197 | 34.5 % |
+| LACE (aproximado) | 0.569 | 0.146 | 27.1 % |
+
+- **El EBM quedó a 0.58 puntos del gradient boosting** en % detectado (IC 95 % −1.2 a +0.1), dentro del margen aceptado a cambio de un modelo interpretable por construcción. En AUC y AP sí es algo peor, con intervalos que no incluyen 0 (−0.007 de AUC y −0.010 de AP).
+- **El código ICD-9 no se adopta:** gana en 3 de 5 folds y agrega 0.47 puntos, ambos por debajo de los umbrales.
+- **Confirmación en validación (una sola vez):** AUC 0.675 y 39.9 % detectado. Detecta 4.8 puntos más que la regla simple (IC 95 % 2.4 a 7.3) y 14 puntos más que LACE (IC 10.7 a 17.5).
+- **Semáforo con cortes fijos de calibración:** el nivel "Muy alto" (10 % de los pacientes) tiene 26 % de reingreso y concentra el 24 % de los reingresos.
+- **LACE se aproxima con la base** (comorbilidades solo con el diagnóstico principal y visitas a urgencias del año previo); su mal desempeño se debe en parte a esas aproximaciones.
+
 ## Reproducibilidad
 
-Se recomienda utilizar Python 3.12.
+Se recomienda utilizar Python 3.12. Los resultados del repositorio se generaron con Python 3.12.4 y las versiones exactas de `requirements.txt` (scikit-learn 1.9.1, interpret 0.7.8, optuna 5.1.0). Con otra versión de scikit-learn, algunos resultados cambian un poco.
 
-Instalar las dependencias con `pip install -r requirements.txt`.
+Instalar las dependencias con `pip install -r requirements.txt`, también en un entorno que ya exista: los notebooks 05 y 07 necesitan `interpret`.
 
-Ejecutar los notebooks en orden numérico (01 → 06) con *Restart & Run All*. Dependencias entre notebooks:
+Ejecutar los notebooks en orden numérico (01 → 07) con *Restart & Run All*. Dependencias entre notebooks:
 
 - **01:** descarga la base mediante KaggleHub y genera `data/raw/diabetic_data.csv` y `data/processed/diabetes_preparada.csv`. Todos los demás dependen de él.
 - **02:** agrega los indicadores de diagnóstico a `data/processed/diabetes_preparada.csv` y genera `data/splits/*.csv`. El 03 y el 05 leen esos archivos.
 - **04 y 06:** solo necesitan el 01.
+- **07:** necesita el 01 y el 02. Guarda el modelo final en `modelos/modelo_final.joblib` y sus cortes en `resultados/seleccion_modelo/`.
+
+`comun.py` define las variables y el *early stopping* agrupado que usan todos los notebooks.
+
+**Evaluación en test:** se carga `modelos/modelo_final.joblib` tal cual, sin volver a entrenar ni ajustar nada, para que test se evalúe exactamente con el modelo y los cortes elegidos.
 
 La partición (`particion/particion.csv`) ya viene en el repositorio y no hay que generarla.
 
@@ -162,7 +189,7 @@ Hiperparámetros:
 
 - El notebook 04 trae fijos los hiperparámetros del gradient boosting. Para repetir la búsqueda, poner `BUSCAR_HIPERPARAMETROS = True`.
 - El notebook 05 corre su búsqueda con Optuna cada vez que se ejecuta (alrededor de una hora con `N_JOBS = 1`). Sus valores de referencia del notebook 04 están escritos a mano en la sección 5; si se vuelve a correr el 04, hay que actualizarlos.
-- Los hiperparámetros del 04 se buscaron antes de excluir los traslados; no se han vuelto a buscar con la población elegible.
+- Los hiperparámetros del 04 se buscaron antes de excluir los traslados. La búsqueda con la población elegible y el V2 final está en el 07 (30 pruebas por gradient boosting y 20 para el EBM, unos 25 minutos); ahí la configuración del 04 siguió siendo la mejor para el HGB V2.
 
 ## Estado del proyecto
 
