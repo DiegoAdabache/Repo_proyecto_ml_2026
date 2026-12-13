@@ -27,7 +27,7 @@ Fuente: https://archive.ics.uci.edu/dataset/296/diabetes-130-us-hospitals-for-ye
 - `01_exploracion_preparación_datos.ipynb`: descarga, limpieza, ingeniería de variables y análisis exploratorio.
 - `02_regresion_logistica.ipynb`: partición por paciente, indicadores de diagnóstico, regresión logística (V1 y V2), validación cruzada, regularización y calibración.
 - `03_random_forest.ipynb`: random forest con búsqueda de hiperparámetros, calibración e importancia de variables.
-- `04_gradient_boosting_ensambles_riesgo.ipynb`: gradient boosting, comparación con los modelos anteriores, ensambles, calibración y niveles de riesgo. Introduce las variables V3 (historial del paciente dentro de la base).
+- `04_gradient_boosting_ensambles_riesgo.ipynb`: gradient boosting, comparación con los modelos anteriores, ensambles, calibración y niveles de riesgo. Introduce las variables V3 (historial del paciente dentro de la base), que se usan solo como comparación.
 - `05_explainable_boosting_optimizado.ipynb`: Explainable Boosting Machine (EBM) con búsqueda de hiperparámetros, calibración e interpretación de los efectos de cada variable.
 - `06_mejoras_variables.ipynb`: variables V4 (códigos ICD-9 a 3 dígitos con *target encoding* e historial extendido), revisión de fuga de información por el orden de `encounter_id`, niveles de riesgo con cortes fijos, desempeño según el momento de la predicción y población elegible.
 - `particion/particion.csv`: partición oficial del equipo. Para cada `encounter_id` indica su conjunto (train, cal, val o test) y, en train, su fold de validación cruzada (`fold_cv`).
@@ -103,7 +103,9 @@ Conjuntos de variables:
 - **V3:** V2 + historial del paciente dentro de la base (hospitalizaciones anteriores y si la anterior terminó en reingreso temprano).
 - **V4:** V3 + códigos ICD-9 a 3 dígitos e historial extendido.
 
-V3 y V4 suponen que `encounter_id` va en orden cronológico, lo cual no está documentado. Alrededor del 3 % de las hospitalizaciones tienen un orden sospechoso, y en esos casos las variables de historial pueden usar información del futuro (ver notebook 06). Por eso, la tabla reporta también el AUC sin esos casos.
+V3 y V4 suponen que `encounter_id` va en orden cronológico, lo cual no está documentado. Alrededor del 3 % de las hospitalizaciones tienen un orden sospechoso, y en esos casos las variables de historial pueden usar información del futuro (ver notebook 06, sección 5). Por eso, la tabla reporta también el AUC sin esos casos.
+
+**El modelo principal usa V2, sin historial.** Con todas las altas, V3 le gana a V2 (+0.006 de AUC en validación); sin las altas de orden sospechoso, la diferencia desaparece (+0.002, con un intervalo que incluye 0, y 0.000 en promedio en validación cruzada). Además, el historial dentro de la base no es el que tendría el hospital en producción.
 
 ## Resultados preliminares (conjunto de validación)
 
@@ -113,16 +115,16 @@ V3 y V4 suponen que `encounter_id` va en orden cronológico, lo cual no está do
 | Regresión logística | V2 | 0.675 | — | 0.217 | 39.6 % |
 | Random forest | V2 | 0.675 | — | 0.220 | 38.8 % |
 | EBM optimizado con interacciones | V2 | 0.678 | — | 0.224 | 40.2 % |
-| Gradient boosting | V2 | 0.686 | — | 0.237 | 40.2 % |
-| Gradient boosting | V3 | 0.692 | 0.687 | 0.245 | 41.3 % |
-| Gradient boosting | V4 | 0.692 | 0.687 | 0.243 | 41.6 % |
-| Gradient boosting, promedio de 5 semillas | V4 | 0.694 | — | 0.242 | 42.4 % |
+| **Gradient boosting (modelo principal)** | V2 | 0.686 | 0.685 | 0.237 | 40.2 % |
+| Gradient boosting (candidato) | V2 + ICD-9 | 0.689 | — | 0.241 | 41.3 % |
+| Gradient boosting (solo comparación: usa historial) | V3 | 0.692 | 0.687 | 0.245 | 41.3 % |
+| Gradient boosting (solo comparación: usa historial) | V4 | 0.692 | 0.686 | 0.243 | 41.6 % |
 
-"—" en la columna "sin casos de orden sospechoso" significa que no aplica, porque el modelo no usa historial, o que no se calculó (promedio de 5 semillas).
+"—" en la columna "sin casos de orden sospechoso" significa que no se calculó. Para los modelos sin historial esa columna solo sirve de referencia: V3 y V4 deben compararse contra el V2 en las mismas altas (0.685).
 
 - El gradient boosting supera a la logística en los cinco folds de validación cruzada y en validación (V2 y V3, con intervalos bootstrap que no incluyen 0).
 - Los ensambles adicionales (promedios y stacking) no lo mejoran.
-- V4 le gana a V3 en los cinco folds de validación cruzada, pero en validación quedan iguales y los intervalos bootstrap incluyen el 0.
+- V2 + ICD-9 le gana a V2 en los cinco folds de validación cruzada (AUC 0.676 contra 0.672), pero en validación su intervalo bootstrap incluye el 0. Por ahora el modelo principal es V2; la decisión final se tomará con validación cruzada fuera de fold.
 - El EBM es el modelo interpretable con mejor desempeño. Con las mismas variables (V2), detecta el mismo % de reingresos que el gradient boosting con 20 % de capacidad, aunque con menor AUC y AP.
 - El conjunto de validación ya se consultó en varios notebooks, así que estas cifras son optimistas.
 - El conjunto de test aún no se usa.
