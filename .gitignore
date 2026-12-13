@@ -18,3 +18,5 @@ resultados/**/predicciones*.csv
 
 .DS_Store
 Thumbs.db
+
+TODO.md

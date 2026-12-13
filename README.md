@@ -17,8 +17,8 @@ Diabetes 130-US Hospitals for Years 1999-2008.
 
 - 101,766 hospitalizaciones originales.
 - 71,518 pacientes distintos en la base original.
-- 99,343 hospitalizaciones después de la limpieza.
-- Tasa de reingreso temprano: 11.39 %.
+- 96,953 hospitalizaciones elegibles después de la limpieza: se excluyen fallecimientos, hospicio y traslados (ver "Población elegible y objetivo").
+- Tasa de reingreso temprano: 11.22 %.
 
 Fuente: https://archive.ics.uci.edu/dataset/296/diabetes-130-us-hospitals-for-years-1999-2008
 
@@ -29,13 +29,61 @@ Fuente: https://archive.ics.uci.edu/dataset/296/diabetes-130-us-hospitals-for-ye
 - `03_random_forest.ipynb`: random forest con búsqueda de hiperparámetros, calibración e importancia de variables.
 - `04_gradient_boosting_ensambles_riesgo.ipynb`: gradient boosting, comparación con los modelos anteriores, ensambles, calibración y niveles de riesgo. Introduce las variables V3 (historial del paciente dentro de la base).
 - `05_explainable_boosting_optimizado.ipynb`: Explainable Boosting Machine (EBM) con búsqueda de hiperparámetros, calibración e interpretación de los efectos de cada variable.
-- `06_mejoras_variables.ipynb`: variables V4 (códigos ICD-9 a 3 dígitos con *target encoding* e historial extendido), revisión de fuga de información por el orden de `encounter_id` y niveles de riesgo con cortes fijos.
+- `06_mejoras_variables.ipynb`: variables V4 (códigos ICD-9 a 3 dígitos con *target encoding* e historial extendido), revisión de fuga de información por el orden de `encounter_id`, niveles de riesgo con cortes fijos, desempeño según el momento de la predicción y población elegible.
 - `particion/particion.csv`: partición oficial del equipo. Para cada `encounter_id` indica su conjunto (train, cal, val o test) y, en train, su fold de validación cruzada (`fold_cv`).
 - `resultados/`: tablas y gráficas de evaluación.
 - `modelos/`: modelos entrenados.
 - `requirements.txt`: dependencias del proyecto.
 
 ## Metodología
+
+### Momento de la predicción
+
+**La predicción se hace al alta.** En ese momento se deciden las intervenciones de seguimiento: llamada a las 48–72 horas, cita en los primeros 7 días y conciliación de medicamentos.
+
+Al alta ya se conocen los datos de la estancia (días, laboratorios, procedimientos, medicamentos, cambios de dosis, HbA1c) y el destino al alta. Los diagnósticos son los de trabajo, porque la codificación ICD-9 final se hace días después.
+
+Comparación con otros momentos (gradient boosting V2, conjunto de validación; notebook 06, sección 9):
+
+| Momento | Variables | ROC-AUC | Average Precision | % de reingresos detectados con 20 % de capacidad |
+|---|---|---|---|---|
+| Regla simple: hospitalizaciones previas | 1 | 0.608 | 0.197 | 35.0 % |
+| Al ingreso, sin diagnósticos | 12 | 0.635 | 0.205 | 35.0 % |
+| Al ingreso, con diagnóstico principal | 13 | 0.645 | 0.207 | 35.8 % |
+| Al alta, sin diagnósticos secundarios | 48 | 0.686 | 0.237 | 40.9 % |
+| **Al alta, con todo (V2)** | 58 | 0.686 | 0.237 | 40.2 % |
+
+- Al ingreso, el modelo casi no supera a la regla simple: la señal útil está en la estancia y en el destino al alta.
+- Al alta, los diagnósticos secundarios no aportan (mismo AUC con y sin ellos), así que depender de diagnósticos de trabajo cuesta poco.
+
+Supuestos:
+
+- El destino al alta y el resultado de HbA1c se conocen antes de que el paciente se vaya.
+- Los grupos de diagnóstico se aproximan con los diagnósticos de trabajo.
+- Para usar el modelo, el hospital tiene que entregar estos datos en el momento del alta.
+
+### Población elegible y objetivo
+
+Decisiones del equipo sobre el destino al alta (`discharge_disposition_id`); evidencia en el notebook 06, sección 10:
+
+- **Población elegible:** altas a casa (1, 6, 8), alta voluntaria (7), instituciones de cuidados (3, 4, 5, 22, 23, 24) y destino desconocido (18, 25). Son el 97.5 % de las altas. En las instituciones, el seguimiento se coordina con la institución.
+- **Se excluyen los traslados** (2, 9, 10, 12, 15, 16, 17, 27, 28), igual que los fallecimientos y el hospicio. El notebook 01 aplica el filtro.
+- **El modelo se entrena y se evalúa solo con altas elegibles**, y la capacidad se mide sobre ellas. Antes del filtro se comprobó que esto no cuesta desempeño: entrenar con todas las altas y evaluar en elegibles daba AUC 0.684 y 40.3 % detectado, contra 0.686 y 40.2 % entrenando solo con elegibles.
+- **Destinos desconocidos:** se califican igual que los demás, pero antes de intervenir hay que verificar a dónde se fue el paciente. Son alrededor del 6 % de los pacientes marcados con 20 % de capacidad.
+
+| Gradient boosting V2, validación (población elegible) | ROC-AUC | Average Precision | % de reingresos detectados con 20 % de capacidad |
+|---|---|---|---|
+| Regla simple: hospitalizaciones previas | 0.608 | 0.197 | 35.0 % |
+| **Gradient boosting V2** | 0.686 | 0.237 | 40.2 % |
+| Sensibilidad: sin contar reingresos potencialmente planeados (mismo modelo) | 0.677 | 0.217 | 38.9 % |
+| Sensibilidad: reentrenado sin reingresos potencialmente planeados | 0.679 | 0.218 | 40.0 % |
+| Solo destinos desconocidos (501 altas, 58 reingresos) | 0.691 (IC 95 % 0.597–0.763) | 0.267 | — |
+
+- **Valor contra la regla simple:** con 20 % de capacidad, el modelo detecta 5.2 puntos porcentuales más reingresos (IC 95 % 2.4 a 7.8). El lift contra el azar es 2.01 y contra la regla, 1.15.
+- **Reingresos potencialmente planeados:** el 4.4 % de los reingresos elegibles tiene como siguiente hospitalización una estancia de rehabilitación u otro cuidado posterior (ICD-9 V57/V58), sobre todo después de altas a rehabilitación (código 22). CMS no cuenta los reingresos planeados, pero sin fechas no se puede confirmar cuáles lo son, así que se mantienen en el objetivo y su exclusión se reporta solo como sensibilidad.
+- **Identificar no es prevenir:** el % detectado mide a quién se le da seguimiento, no cuántos reingresos se evitan. El análisis financiero debe usar la efectividad de la intervención.
+
+### Partición
 
 Los datos se dividen por paciente en cuatro conjuntos independientes:
 
@@ -61,21 +109,21 @@ V3 y V4 suponen que `encounter_id` va en orden cronológico, lo cual no está do
 
 | Modelo | Variables | ROC-AUC | AUC sin casos de orden sospechoso | Average Precision | % de reingresos detectados con 20 % de capacidad |
 |---|---|---|---|---|---|
-| Regla simple: hospitalizaciones previas | — | 0.621 | — | 0.206 | 35.9 % |
-| Regresión logística | V2 | 0.679 | — | 0.229 | 40.0 % |
-| Random forest | V2 | 0.676 | — | 0.226 | 39.0 % |
-| EBM optimizado con interacciones | V2 | 0.681 | — | 0.234 | 39.9 % |
-| Gradient boosting | V2 | 0.689 | — | 0.244 | 40.8 % |
-| Gradient boosting | V3 | 0.692 | 0.687 | 0.248 | 41.1 % |
-| Gradient boosting | V4 | 0.695 | 0.691 | 0.247 | 42.2 % |
-| Gradient boosting, promedio de 5 semillas | V4 | 0.697 | — | 0.250 | 42.6 % |
+| Regla simple: hospitalizaciones previas | — | 0.608 | — | 0.197 | 35.0 % |
+| Regresión logística | V2 | 0.675 | — | 0.217 | 39.6 % |
+| Random forest | V2 | 0.675 | — | 0.220 | 38.8 % |
+| EBM optimizado con interacciones | V2 | 0.678 | — | 0.224 | 40.2 % |
+| Gradient boosting | V2 | 0.686 | — | 0.237 | 40.2 % |
+| Gradient boosting | V3 | 0.692 | 0.687 | 0.245 | 41.3 % |
+| Gradient boosting | V4 | 0.692 | 0.687 | 0.243 | 41.6 % |
+| Gradient boosting, promedio de 5 semillas | V4 | 0.694 | — | 0.242 | 42.4 % |
 
 "—" en la columna "sin casos de orden sospechoso" significa que no aplica, porque el modelo no usa historial, o que no se calculó (promedio de 5 semillas).
 
 - El gradient boosting supera a la logística en los cinco folds de validación cruzada y en validación (V2 y V3, con intervalos bootstrap que no incluyen 0).
 - Los ensambles adicionales (promedios y stacking) no lo mejoran.
-- La mejora de V4 sobre V3 es pequeña y sus intervalos bootstrap tocan el 0.
-- El EBM es el modelo interpretable con mejor desempeño. Con las mismas variables (V2), detecta 0.9 puntos porcentuales menos reingresos que el gradient boosting con 20 % de capacidad.
+- V4 le gana a V3 en los cinco folds de validación cruzada, pero en validación quedan iguales y los intervalos bootstrap incluyen el 0.
+- El EBM es el modelo interpretable con mejor desempeño. Con las mismas variables (V2), detecta el mismo % de reingresos que el gradient boosting con 20 % de capacidad, aunque con menor AUC y AP.
 - El conjunto de validación ya se consultó en varios notebooks, así que estas cifras son optimistas.
 - El conjunto de test aún no se usa.
 
@@ -96,7 +144,8 @@ La partición (`particion/particion.csv`) ya viene en el repositorio y no hay qu
 Hiperparámetros:
 
 - El notebook 04 trae fijos los hiperparámetros del gradient boosting. Para repetir la búsqueda, poner `BUSCAR_HIPERPARAMETROS = True`.
-- El notebook 05 corre su búsqueda con Optuna cada vez que se ejecuta.
+- El notebook 05 corre su búsqueda con Optuna cada vez que se ejecuta (alrededor de una hora con `N_JOBS = 1`). Sus valores de referencia del notebook 04 están escritos a mano en la sección 5; si se vuelve a correr el 04, hay que actualizarlos.
+- Los hiperparámetros del 04 se buscaron antes de excluir los traslados; no se han vuelto a buscar con la población elegible.
 
 ## Estado del proyecto
 

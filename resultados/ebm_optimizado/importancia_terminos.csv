@@ -1,0 +1,74 @@
+,Importancia
+discharge_disposition_id,0.17968809592471816
+hospitalizacion_previa,0.09694896408719898
+medical_specialty,0.08902486712054691
+grupo_hospitalizaciones_previas,0.08172481938090037
+proporcion_visitas_agudas,0.07289880956814555
+grupo_diag_1,0.07100723268744677
+age,0.0580584524974805
+admission_source_id,0.05749927440707066
+number_diagnoses,0.05740257397894763
+diabetesMed,0.050214370331824396
+number_inpatient,0.04804442581197427
+grupo_diag_2,0.04175553840280358
+number_diagnoses & discharge_disposition_id,0.04126274253935845
+grupo_diag_3,0.039424447320678936
+metformin,0.03674567147126735
+num_medications,0.030173732525979293
+diag_circulatorio,0.028650137528176533
+diag_neoplasia,0.028028774693143816
+A1Cresult,0.027002940952611198
+admission_type_id,0.02658895789474686
+medicamentos_por_dia,0.02656098583363595
+urgencias_previas,0.024798009073947788
+laboratorios_por_dia,0.02469802278296924
+num_medications & proporcion_visitas_agudas,0.02441412535498075
+hospitalizacion_previa & age,0.024404740473132378
+insulin,0.022248700310070514
+diag_diabetes,0.022207173731933396
+num_medicamentos_diabetes,0.020727539743885935
+num_cambios_dosis,0.020696342998855508
+diag_respiratorio,0.02068841038078834
+time_in_hospital,0.01998193374285951
+procedimientos_por_dia,0.01878486928297066
+hospitalizacion_previa & discharge_disposition_id,0.01852331941172601
+proporcion_visitas_agudas & discharge_disposition_id,0.01800629752345554
+proporcion_visitas_agudas & age,0.016706790205410074
+num_medications & number_emergency,0.01599581945554989
+time_in_hospital & hospitalizacion_previa,0.015913528295904106
+diag_genitourinario,0.01581583396553136
+time_in_hospital & proporcion_visitas_agudas,0.01527063107361075
+max_glu_serum,0.014505736425674848
+num_lab_procedures,0.01449941556335804
+num_procedures,0.014171844006813875
+glimepiride,0.013278051673556081
+age & grupo_hospitalizaciones_previas,0.010168612480327667
+discharge_disposition_id & grupo_hospitalizaciones_previas,0.009735448795081338
+diag_digestivo,0.009153591756750972
+change,0.008485180724881565
+glyburide,0.008261775052232571
+rosiglitazone,0.00802406595684574
+time_in_hospital & grupo_hospitalizaciones_previas,0.0077217650908351886
+number_emergency,0.007023836337708531
+number_outpatient,0.006530428846250893
+pioglitazone,0.005883087410834888
+time_in_hospital & number_inpatient,0.005597134816344873
+glipizide,0.005049816426461472
+gender,0.00456610786527734
+number_inpatient & discharge_disposition_id,0.003983160652477692
+number_inpatient & age,0.003934081497326681
+diag_infeccioso,0.0017978589673035292
+repaglinide,0.001692328364784871
+tolazamide,0.0012591779035491615
+acarbose,0.0012209957710997833
+miglitol,0.0012116133758518133
+tolbutamide,0.0012012849531373747
+chlorpropamide,0.0008755186769143178
+glyburide-metformin,0.000828469568200742
+nateglinide,0.0007560476788179433
+glimepiride-pioglitazone,0.00013418124220770754
+acetohexamide,9.997584138780322e-05
+glipizide-metformin,8.70756983180262e-05
+metformin-rosiglitazone,0.0
+troglitazone,0.0
+metformin-pioglitazone,0.0
