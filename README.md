@@ -33,6 +33,7 @@ Fuente: https://archive.ics.uci.edu/dataset/296/diabetes-130-us-hospitals-for-ye
 - `06_mejoras_variables.ipynb`: variables V4 (códigos ICD-9 a 3 dígitos con *target encoding* e historial extendido), revisión de fuga de información por el orden de `encounter_id`, niveles de riesgo con cortes fijos, desempeño según el momento de la predicción, diagnósticos de trabajo, población elegible y variables redundantes.
 - `07_seleccion_modelo.ipynb`: selección del modelo final con validación cruzada fuera de fold: nueva búsqueda de hiperparámetros, línea base LACE, reglas de decisión acordadas, confirmación en validación y modelo final guardado.
 - `08_negocio_equidad_interpretacion.ipynb`: costo-beneficio para un hospital en EE. UU. con contratos de riesgo, auditoría de equidad (sexo, edad y raza) e interpretación del modelo final.
+- `09_evaluacion_test.ipynb`: evaluación final del modelo en el conjunto de test, una sola vez, contra la regla simple y LACE.
 - `particion/particion.csv`: partición oficial del equipo. Para cada `encounter_id` indica su conjunto (train, cal, val o test) y, en train, su fold de validación cruzada (`fold_cv`).
 - `resultados/`: tablas y gráficas de evaluación.
 - `modelos/`: modelos entrenados. Solo `modelo_final.joblib` (el del notebook 07) está en git; los demás se regeneran al correr los notebooks.
@@ -193,19 +194,43 @@ Cifras en validación con el modelo final; se confirmarán una sola vez en test.
 - El segundo es el **destino al alta**, con más riesgo en las altas a rehabilitación y a otras instituciones. Parte del riesgo de rehabilitación son reingresos potencialmente planeados.
 - Son asociaciones, no causas.
 
+## Resultado final en test (notebook 09)
+
+El conjunto de test (20 % de los pacientes) no se usó para ninguna decisión. Se evaluó **una sola vez**, con el modelo y los cortes guardados por el notebook 07, sin volver a entrenar ni ajustar nada.
+
+| Test (19,393 altas) | ROC-AUC (IC 95 %) | Average Precision | % de reingresos detectados con 20 % de capacidad (IC 95 %) |
+|---|---|---|---|
+| **EBM V2 (modelo final)** | **0.657** (0.643–0.669) | 0.199 | **37.8 %** (35.7–39.8) |
+| Regla simple: hospitalizaciones previas | 0.609 | 0.183 | 34.4 % |
+| LACE (aproximado) | 0.572 | 0.146 | 26.8 % |
+
+- **El modelo detecta 3.4 puntos más reingresos que la regla simple** (IC 95 % 1.7–5.1) y 11 puntos más que LACE (IC 8.5–13.0).
+- **Test sale un poco peor que validación** (−0.018 de AUC), pero casi igual que la validación cruzada fuera de fold del 07 (AUC 0.667, 37.9 %). Validación era optimista porque se consultó muchas veces; la validación cruzada era la estimación honesta.
+- **Está bien calibrado:** riesgo predicho promedio de 11.1 % contra 11.2 % observado.
+- **El semáforo funciona con sus cortes fijos:** el nivel "Muy alto" (10 % de los pacientes) tiene 25 % de reingreso y concentra el 21 % de los reingresos.
+- **Costo-beneficio (caso base, por 10,000 altas al 20 %):** ~$1.04 millones de beneficio neto; rentable si la intervención cuesta menos de ~$580 por alta; valor sobre la regla simple ~$106,000 (IC 95 % $53,000–157,000).
+- **Equidad:** ningún grupo con diferencias confirmadas mayores a 5 puntos; en mayores de 80 el modelo distingue peor (AUC 0.61).
+
+**Limitaciones:**
+- No se midió la degradación con el tiempo ni la deriva de `medical_specialty`.
+- LACE es una aproximación.
+- La efectividad y los costos vienen de la literatura.
+- Los datos son de 1999–2008: un hospital cliente tendría que validar el modelo con sus propios datos antes de usarlo.
+
 ## Reproducibilidad
 
 Se recomienda utilizar Python 3.12. Los resultados del repositorio se generaron con Python 3.12.4 y las versiones exactas de `requirements.txt` (scikit-learn 1.9.1, interpret 0.7.8, optuna 5.1.0). Con otra versión de scikit-learn, algunos resultados cambian un poco.
 
 Instalar las dependencias con `pip install -r requirements.txt`, también en un entorno que ya exista: los notebooks 05 y 07 necesitan `interpret`.
 
-Ejecutar los notebooks en orden numérico (01 → 08) con *Restart & Run All*. Dependencias entre notebooks:
+Ejecutar los notebooks en orden numérico (01 → 09) con *Restart & Run All*. Dependencias entre notebooks:
 
 - **01:** descarga la base mediante KaggleHub y genera `data/raw/diabetic_data.csv` y `data/processed/diabetes_preparada.csv`. Todos los demás dependen de él.
 - **02:** agrega los indicadores de diagnóstico a `data/processed/diabetes_preparada.csv` y genera `data/splits/*.csv`. El 03 y el 05 leen esos archivos.
 - **04 y 06:** solo necesitan el 01.
 - **07:** necesita el 01 y el 02. Guarda el modelo final en `modelos/modelo_final.joblib` y sus cortes en `resultados/seleccion_modelo/`.
 - **08:** necesita el 01, el 02 y el 07 (carga `modelos/modelo_final.joblib`). Tarda unos 5 minutos.
+- **09:** necesita el 01, el 02 y el 07. Evalúa test; no debe usarse para tomar decisiones sobre el modelo.
 
 `comun.py` define las variables, el *early stopping* agrupado y la clase `EBM` que usan los notebooks.
 
@@ -221,4 +246,4 @@ Hiperparámetros:
 
 ## Estado del proyecto
 
-En desarrollo. Pendiente: elegir el modelo final y la regla de decisión, y hacer la evaluación final sobre el conjunto de test una sola vez.
+Modelo final elegido (EBM V2, notebook 07) y evaluado una sola vez en test (notebook 09).

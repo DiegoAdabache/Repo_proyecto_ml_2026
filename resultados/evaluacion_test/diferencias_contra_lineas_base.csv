@@ -1,0 +1,3 @@
+,ΔAUC,ΔAUC IC 95%,Δ% detectado al 20 % (puntos),Δ% detectado IC 95%
+Regla: hospitalizaciones previas,0.04773953962251398,"[np.float64(0.035), np.float64(0.06)]",3.4419458467186805,"[np.float64(1.7), np.float64(5.1)]"
+LACE,0.08462617250236504,"[np.float64(0.071), np.float64(0.099)]",10.968334098210185,"[np.float64(8.5), np.float64(13.0)]"
