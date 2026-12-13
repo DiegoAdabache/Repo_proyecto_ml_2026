@@ -59,8 +59,21 @@ Comparación con otros momentos (gradient boosting V2, conjunto de validación; 
 Supuestos:
 
 - El destino al alta y el resultado de HbA1c se conocen antes de que el paciente se vaya.
-- Los grupos de diagnóstico se aproximan con los diagnósticos de trabajo.
+- El diagnóstico principal de trabajo se conoce al momento del alta.
 - Para usar el modelo, el hospital tiene que entregar estos datos en el momento del alta.
+
+**Diagnósticos.** En la base vienen de la codificación ICD-9 final, que se hace días después del alta; al alta solo existen los diagnósticos de trabajo. Por eso **el modelo principal usará solo el diagnóstico principal** (notebook 06, sección 9b):
+
+| Gradient boosting V2, validación | ROC-AUC | % de reingresos detectados con 20 % de capacidad |
+|---|---|---|
+| Con todos los diagnósticos | 0.686 | 40.2 % |
+| Solo diagnóstico principal | 0.686 | 40.9 % |
+| Solo diagnóstico principal, con 20 % de diagnósticos equivocados (simulado) | 0.686 | 40.3 % |
+| Sin diagnósticos | 0.682 | 39.6 % |
+
+- Los diagnósticos secundarios, los indicadores de grupo y `number_diagnoses` no aportan, y dependen de la codificación final.
+- El modelo resiste errores en el diagnóstico principal, así que usar el diagnóstico de trabajo en lugar del codificado casi no debería importar.
+- El cambio de variables se aplicará a todos los notebooks junto con la limpieza de variables redundantes; las cifras de este README todavía usan V2 completo.
 
 ### Población elegible y objetivo
 
