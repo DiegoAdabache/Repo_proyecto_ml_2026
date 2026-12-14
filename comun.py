@@ -1,7 +1,7 @@
 """Definiciones compartidas por los notebooks 02–07.
 
 - Conjuntos de variables: V2 final (el que usan todos los modelos) y V2 completo (solo como referencia).
-- Gradient boosting con early stopping agrupado por paciente (paso 10 del TODO).
+- Gradient boosting con early stopping agrupado por paciente.
 
 Los notebooks se ejecutan desde la raíz del repositorio, así que basta con `from comun import ...`.
 """
@@ -22,7 +22,7 @@ GRUPOS_DIAG = {"diag_diabetes": "Diabetes", "diag_circulatorio": "Circulatorio",
                "diag_digestivo": "Digestivo", "diag_genitourinario": "Genitourinario", "diag_neoplasia": "Neoplasias",
                "diag_infeccioso": "Infeccioso"}
 
-# V2 completo (58 variables): el V2 original, antes de los pasos 8b y 15.
+# V2 completo (58 variables): el V2 original, antes de reducirlo al V2 final.
 # Solo se usa como referencia en el notebook 06 (secciones 9, 9b y 11).
 V2_COMPLETO_NUM = ["time_in_hospital", "num_lab_procedures", "num_procedures", "num_medications", "number_outpatient",
                    "number_emergency", "number_inpatient", "number_diagnoses",
@@ -34,7 +34,7 @@ V2_COMPLETO_CAT = ["age", "gender", "admission_type_id", "admission_source_id", 
                    "change", "diabetesMed"] + MEDICAMENTOS + ["grupo_hospitalizaciones_previas"]
 
 # V2 final (29 variables): una variable por concepto y solo información disponible al alta.
-# Salen (pasos 8b y 15): diagnósticos secundarios, sus indicadores y number_diagnoses; copias exactas
+# Salen: diagnósticos secundarios, sus indicadores y number_diagnoses; copias exactas
 # (hospitalizacion_previa, grupo_hospitalizaciones_previas, urgencias_previas, diabetesMed); medicamentos
 # con uso < 1 %; y casi copias (proporcion_visitas_agudas, procedimientos_por_dia).
 MEDICAMENTOS_V2 = ["metformin", "repaglinide", "glimepiride", "glipizide", "glyburide", "pioglitazone",

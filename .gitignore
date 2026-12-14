@@ -11,7 +11,7 @@ modelos/*
 kaggle.json
 
 *.joblib
-# Excepción: el modelo final (notebook 07) se versiona para evaluar test con exactamente el mismo modelo (paso 21)
+# Excepción: el modelo final (notebook 07) se versiona para evaluar test con exactamente el mismo modelo
 !modelos/modelo_final.joblib
 *.pkl
 *.pyc
